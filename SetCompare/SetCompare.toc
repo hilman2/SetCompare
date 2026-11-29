@@ -3,7 +3,7 @@
 ## Notes: Compares an item with your equipment sets, not only with the equipped item.
 ## Notes-deDE: Vergleicht ein Item mit deinen Ausrüstungssets, nicht nur mit dem angelegten Item.
 ## Author: Manuel Hilgert
-## Version: 0.4.0
+## Version: 0.5.0
 ## IconTexture: Interface\AddOns\SetCompare\icon.tga
 ## SavedVariables: SetCompareDB
 ## SavedVariablesPerCharacter: SetCompareCharDB
@@ -11,5 +11,5 @@
 
 Locales.lua
 Compare.lua
-Tooltip.lua
+Window.lua
 Settings.lua
