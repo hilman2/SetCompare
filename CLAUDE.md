@@ -28,4 +28,4 @@ Alpha (vor 1.0): nur Smoke-Tests (Sekunden), keine Rückwärtskompatibilität. R
 - Das Addon läuft unter Lua 5.1 ohne `require`, `io` und `os`. Die Dateien teilen sich die Tabelle `ns` aus `local _, ns = ...`. Die Ladereihenfolge steht in der `.toc`.
 - Ein neues Spiel-Global kommt in `.luacheckrc` und wird in `tests/smoke.lua` nachgebaut.
 - Die Version steht nur in der `.toc`. `just package` liest sie dort.
-- Alles, was auf der GitHub-Seite steht, ist Englisch: README, Repo-Beschreibung, Release-Texte. Kommentare im Code und diese Datei sind Deutsch, Bezeichner Englisch.
+- Alles, was auf der GitHub-Seite steht, ist Englisch: README, Repo-Beschreibung, Release-Texte, PRs, Issues und Commit-Messages. Kommentare im Code und diese Datei sind Deutsch, Bezeichner Englisch.
