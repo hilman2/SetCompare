@@ -58,7 +58,7 @@ function ns.ResetSelection()
 end
 
 -- Sagt, ob der Vergleich des Spiels mit dem angelegten Item ausgeblendet
--- wird, solange das Addon eigene Tooltips zeigt. Die Vorgabe ist false.
+-- wird, solange das Vergleichsfenster zu sehen ist. Die Vorgabe ist false.
 --
 -- Die Einstellung steht in SetCompareDB und gilt damit für alle Charaktere
 -- des Accounts. Die Auswahl der Sets gilt dagegen je Charakter, weil jeder
@@ -114,9 +114,6 @@ local ALTERNATIVES = {
 --   empty (boolean): true, wenn das Set den Platz leert. Dann fehlt der Rest.
 --   link (string|nil): Itemlink. nil, solange der Client die Itemdaten noch
 --       nicht geladen hat.
---   bag, slot (number|nil): wo das Item liegt. Mit bag ist es ein Platz in
---       einer Tasche, ohne bag ein Ausrüstungsplatz des Charakters. Beide
---       fehlen, wenn base gesetzt ist.
 --   id (number|nil): Item-ID, nur gesetzt, wenn base gesetzt ist.
 --   base (boolean|nil): true, wenn der Link nur aus der Item-ID stammt.
 local function SetItem(locations, itemIDs, slot)
@@ -130,16 +127,14 @@ local function SetItem(locations, itemIDs, slot)
 
     if location ~= EQUIPMENT_SET_ITEM_MISSING then
         local where = EquipmentManager_GetLocationData(location)
+        local link
         if where.isBags then
-            local link = C_Container.GetContainerItemLink(where.bag, where.slot)
-            if link then
-                return { link = link, bag = where.bag, slot = where.slot }
-            end
+            link = C_Container.GetContainerItemLink(where.bag, where.slot)
         elseif where.isPlayer or where.isBank then
-            local link = GetInventoryItemLink("player", where.slot)
-            if link then
-                return { link = link, slot = where.slot }
-            end
+            link = GetInventoryItemLink("player", where.slot)
+        end
+        if link then
+            return { link = link }
         end
     end
 
@@ -148,7 +143,7 @@ local function SetItem(locations, itemIDs, slot)
     -- hat. Ein Link aus der bloßen ID beschreibt das Item in seiner
     -- Grundform. Worin sich das gespeicherte Exemplar davon unterscheidet,
     -- geht dabei verloren. Deshalb wird der Eintrag mit base markiert, und
-    -- der Tooltip weist darauf hin.
+    -- das Vergleichsfenster weist darauf hin.
     local itemID = itemIDs[slot]
     if not itemID or itemID <= EQUIPMENT_SET_IGNORED_SLOT then
         return nil
@@ -160,6 +155,16 @@ local function SetItem(locations, itemIDs, slot)
     return { id = itemID, link = baseLink, base = true }
 end
 
+-- Liest aus, welches Item der Charakter auf einem Ausrüstungsplatz trägt.
+-- Die Rückgabe hat die Form der Rückgabe von SetItem.
+local function EquippedItem(slot)
+    local link = GetInventoryItemLink("player", slot)
+    if link then
+        return { link = link }
+    end
+    return { empty = true }
+end
+
 local function IsWeapon(item)
     if not item or not item.link then
         return false
@@ -168,18 +173,20 @@ local function IsWeapon(item)
     return equipLoc == "INVTYPE_WEAPON" or equipLoc == "INVTYPE_WEAPONOFFHAND"
 end
 
--- Stellt für ein Set zusammen, was ein Item mit dem angegebenen equipLoc
--- verdrängen würde: eine Liste je Alternative aus ALTERNATIVES, darin die
--- Items des Sets auf den betroffenen Plätzen. Eine leere Liste heißt, dass
--- das Set die Plätze leert. Alternativen, deren Plätze das Set alle
--- ignoriert, fehlen im Ergebnis.
-local function Replaced(equipLoc, locations, itemIDs)
+-- Stellt zusammen, was ein Item mit dem angegebenen equipLoc verdrängen
+-- würde: eine Liste je Alternative aus ALTERNATIVES, darin die Items auf den
+-- betroffenen Plätzen. Eine leere Liste heißt, dass die Plätze leer sind.
+-- Alternativen, deren Plätze alle ignoriert werden, fehlen im Ergebnis.
+--
+-- itemOn: liefert das Item auf einem Platz. Aufruf: itemOn(slot). Die
+--     Rückgabe hat die Form der Rückgabe von SetItem.
+local function Replaced(equipLoc, itemOn)
     local result = {}
     for _, slots in ipairs(ALTERNATIVES[equipLoc]) do
         local items = {}
         local tracked = false
         for _, slot in ipairs(slots) do
-            local item = SetItem(locations, itemIDs, slot)
+            local item = itemOn(slot)
             if item then
                 tracked = true
                 if not item.empty then
@@ -189,10 +196,10 @@ local function Replaced(equipLoc, locations, itemIDs)
         end
 
         -- Eine Einhandwaffe passt in die Schildhand nur bei Beidhändigkeit.
-        -- Ob der Charakter sie beherrscht, lässt sich am Set ablesen: führt
-        -- es dort schon eine Waffe, ist der Vergleich sinnvoll. Gegen einen
-        -- Schild oder einen leeren Platz wäre er nur ein weiterer Tooltip
-        -- ohne Aussage.
+        -- Ob der Charakter sie beherrscht, lässt sich an der Schildhand
+        -- ablesen: liegt dort schon eine Waffe, ist der Vergleich sinnvoll.
+        -- Gegen einen Schild oder einen leeren Platz wäre er nur eine
+        -- weitere Spalte ohne Aussage.
         local pointless = equipLoc == "INVTYPE_WEAPON"
             and slots[1] == INVSLOT_OFFHAND
             and not IsWeapon(items[1])
@@ -217,75 +224,97 @@ local function Contains(replaced, link, itemID)
     return false
 end
 
--- Macht aus dem Ergebnis von Replaced die Einträge einer Spalte, einen je
--- Tooltip, und dazu einen Schlüssel, an dem sich Spalten mit gleichem Inhalt
--- erkennen lassen. Den Aufbau eines Eintrags beschreibt ns.Columns.
-local function Entries(replaced)
-    local entries, keys = {}, {}
-    for _, items in ipairs(replaced) do
-        if #items == 0 then
-            entries[#entries + 1] = { empty = true }
-            keys[#keys + 1] = "empty"
-        end
-        for i, item in ipairs(items) do
-            -- Verdrängt das neue Item zwei Items auf einmal, steht die
-            -- Änderung der Werte nur am ersten der beiden Tooltips, und zwar
-            -- für beide zusammen. So macht es das Spiel in seinem eigenen
-            -- Vergleich auch.
-            entries[#entries + 1] = {
-                item = item,
-                paired = i == 1 and items[2] or nil,
-                noDelta = i > 1 or nil,
-            }
-            keys[#keys + 1] = item.link or ("id:" .. item.id)
-        end
+-- Liefert zu den Items einer Alternative aus Replaced einen Schlüssel, an dem
+-- sich gleiche Alternativen verschiedener Sets erkennen lassen.
+local function Key(items)
+    if #items == 0 then
+        return "empty"
     end
-    return entries, table.concat(keys, "+")
+    local keys = {}
+    for i, item in ipairs(items) do
+        keys[i] = item.link or ("id:" .. item.id)
+    end
+    return table.concat(keys, "+")
 end
 
--- Stellt zusammen, womit ein Item verglichen wird: mit den Items, die die
--- ausgewählten Sets aus ns.Sets auf den betroffenen Plätzen führen.
+-- Stellt zusammen, womit ein Item verglichen wird: mit dem, was der Charakter
+-- auf den betroffenen Plätzen trägt, und mit dem, was die ausgewählten Sets
+-- aus ns.Sets dort führen.
 --
 -- link (string): Itemlink des Items, das verglichen wird.
 --
--- Rückgabe: eine Liste von Spalten in der Reihenfolge der Sets. Sets, die auf
--- den betroffenen Plätzen dieselben Items führen, teilen sich eine Spalte.
--- Ein Set, das die Plätze ignoriert oder das Item schon enthält, hat keine
--- Spalte. Die Liste ist leer, wenn das Item nicht anlegbar ist. Jede Spalte
--- ist eine Tabelle:
---   sets (table): Namen der Sets dieser Spalte.
---   entries (table): die Tooltips der Spalte von oben nach unten. Jeder
---       Eintrag ist eine Tabelle:
---         empty (boolean|nil): true, wenn die Sets den Platz leeren. Dann
---             fehlt der Rest.
---         item (table): das Item der Sets, wie SetItem es liefert.
---         paired (table|nil): ein zweites Item, das zusammen mit item
---             verdrängt würde (Schildhand bei einer Zweihandwaffe).
---         noDelta (boolean|nil): true, wenn die Änderung der Werte schon am
---             Eintrag davor steht.
+-- Rückgabe: eine Liste von Spalten, eine je Item, das verdrängt würde. Zuerst
+-- kommt, was der Charakter trägt, dann folgen die Sets in ihrer Reihenfolge.
+-- Führen mehrere Sets dasselbe Item, teilen sie sich die Spalte. Ein Ring hat
+-- je Ringplatz eine Spalte. Ein Set, das die Plätze ignoriert oder das Item
+-- schon enthält, kommt in keiner Spalte vor. Die Liste ist leer, wenn das
+-- Item nicht anlegbar ist. Jede Spalte ist eine Tabelle:
+--   sets (table): wer das Item der Spalte führt: der Text EQUIPPED des Spiels
+--       für den Charakter und die Namen der Sets.
+--   items (table): die Items, die zusammen verdrängt würden, jedes wie SetItem
+--       es liefert. Das sind zwei bei einer Zweihandwaffe, die Waffenhand und
+--       Schildhand ersetzt, sonst eines. Die Liste ist leer, wenn der Platz
+--       leer ist.
 function ns.Columns(link)
     local itemID, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
     if not ALTERNATIVES[equipLoc] then
         return {}
     end
 
-    local columns, byKey = {}, {}
+    local sources = { { name = EQUIPPED, itemOn = EquippedItem } }
     for _, set in ipairs(ns.Sets()) do
         local locations = set.selected and C_EquipmentSet.GetItemLocations(set.id)
         local itemIDs = set.selected and C_EquipmentSet.GetItemIDs(set.id)
         if locations and itemIDs then
-            local replaced = Replaced(equipLoc, locations, itemIDs)
-            if #replaced > 0 and not Contains(replaced, link, itemID) then
-                local entries, key = Entries(replaced)
+            sources[#sources + 1] = {
+                name = set.name,
+                itemOn = function(slot)
+                    return SetItem(locations, itemIDs, slot)
+                end,
+            }
+        end
+    end
+
+    local columns, byKey = {}, {}
+    for _, source in ipairs(sources) do
+        local replaced = Replaced(equipLoc, source.itemOn)
+        if not Contains(replaced, link, itemID) then
+            for _, items in ipairs(replaced) do
+                local key = Key(items)
                 local column = byKey[key]
                 if not column then
-                    column = { sets = {}, entries = entries }
+                    column = { sets = {}, items = items }
                     byKey[key] = column
                     columns[#columns + 1] = column
                 end
-                column.sets[#column.sets + 1] = set.name
+                -- Zwei gleiche Ringe in einem Set ergeben zweimal dieselbe
+                -- Spalte. Der Name des Sets steht trotzdem nur einmal darin.
+                if column.sets[#column.sets] ~= source.name then
+                    column.sets[#column.sets + 1] = source.name
+                end
             end
         end
     end
     return columns
+end
+
+-- Zerlegt eine Zeile aus C_TooltipComparison.GetItemComparisonDelta in die
+-- Änderung und den Namen des Werts, etwa "+12 Ausdauer" in "+12" und
+-- "Ausdauer".
+--
+-- Die Form der Zeilen ist am Tooltip des Spiels abgelesen und nicht belegt:
+-- der Quelltext des Clients zeigt nur, dass die Funktion fertige Texte
+-- liefert. Eine Zeile, die anders aussieht, wird deshalb nicht verworfen.
+--
+-- Rückgabe: die Änderung mit Vorzeichen und der Name des Werts. Passt die
+-- Zeile nicht zur erwarteten Form, ist die Änderung nil und der Name die
+-- ganze Zeile ohne Farbcodes.
+function ns.ParseDelta(line)
+    local text = line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    text = text:gsub("^%s+", ""):gsub("%s+$", "")
+    local value, label = text:match("^([+%-][%d%.,]*%d%%?)%s+(.+)$")
+    if not value then
+        return nil, text
+    end
+    return value, label
 end

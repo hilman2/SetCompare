@@ -3,10 +3,10 @@
 # Set Compare
 
 An addon for World of Warcraft: Forever. The game compares an item only with
-what you have equipped. Set Compare adds the items from your equipment sets
-next to that comparison, each one as a full item tooltip. You see at a glance
-whether a drop is an upgrade for your tank set, your healing set or your PvP
-set, without swapping sets.
+what you have equipped. Set Compare adds a small table below the item's
+tooltip. It shows how your stats change against the items in your equipment
+sets. You see at a glance whether a drop is an upgrade for your tank set, your
+healing set or your PvP set, without swapping sets.
 
 ## Installing
 
@@ -21,19 +21,56 @@ the game or type `/reload`.
 
 ## Showing the comparison
 
-The set tooltips appear together with the game's own comparison: hover an item
-you can equip and hold the compare key, Shift by default. To see the comparison
-without a key, turn it on permanently, for example with
+The comparison window appears together with the game's own comparison: hover an
+item you can equip and hold the compare key, Shift by default. To see the
+comparison without a key, turn it on permanently, for example with
 `/console alwaysCompareItems 1`.
 
 This works wherever the game itself compares: in your bags, in the loot window,
 at a vendor and in the window of a chat link you clicked.
 
-The comparison is a row of tooltips in the lower third of the screen, centered.
-The game puts its comparison next to the item's tooltip. With several sets, the
-row would cover the window you are looking at there, such as the auction house
-or a vendor. If the item's tooltip is in the lower third itself, the row moves
-beside it.
+The window hangs below the item's tooltip. Near the bottom of the screen it
+moves above the tooltip.
+
+## Reading the comparison
+
+```
+              Equipped
+              Tank
+              PvP           Heal
+              [Old Helm]    [Healer Helm]
+Armor            +20           -15
+Stamina          +12            +3
+Strength          +8
+Intellect         -5           -20
+```
+
+Each column stands for one item that the new item would replace. Above the item
+are the sets that hold it. "Equipped" stands for what your character is wearing
+right now. Sets that hold the same item share a column.
+
+Each row is a stat. The number says how the stat changes if the new item
+replaces the item of that column: green for a gain, red for a loss. An empty
+cell means the stat stays the same. The game calculates these numbers, exactly
+as in its own comparison.
+
+- Rings and trinkets get one column per slot.
+- For a two-handed weapon, a column shows main hand and off hand together. The
+  numbers cover both.
+- A one-handed weapon is compared with the off hand only if a weapon is held
+  there as well.
+
+A set is missing from the table if it ignores the slot or already contains the
+item.
+
+Instead of an item, a column can show a note:
+
+- **Empty slot**: The slot is left empty.
+- **Loading...**: The game does not know the set's item yet. Hover the item
+  again and the column is filled.
+
+An item marked with `*` is neither equipped nor in your bags, for example
+because it is in the bank. The numbers then refer to the item in its base form.
 
 ## Choosing the sets
 
@@ -44,46 +81,16 @@ equipment manager are checked.
 
 The choice is saved per character.
 
-## Hiding the equipped item
+## Hiding the game's tooltip
 
-Your equipped item is usually part of one of your sets, so the row shows it
-twice. To drop the game's own tooltip from the row, check
-**Hide the game's "Equipped" tooltip while set tooltips are shown** at the top
-of the settings page.
+The table already has a column for your equipped item. To hide the game's own
+"Equipped" tooltip, check **Hide the game's "Equipped" tooltip while the
+comparison window is shown** at the top of the settings page.
 
-If no set has a tooltip for an item, the game's tooltip stays. Otherwise you
-would see no comparison at all.
+If the table has no column for an item, there is no window, and the game's
+tooltip stays. Otherwise you would see no comparison at all.
 
 This setting applies to all your characters.
-
-## Reading the comparison
-
-The row starts with the game's comparison with the equipped item. The tooltips
-of your sets follow, in the order of the equipment manager.
-
-The name of the set is above each tooltip. The tooltip shows the item that the
-set holds in that slot, and below it how your stats change if the new item
-replaces it. The game writes these lines, exactly as in its own comparison.
-
-- Sets that hold the same item in the slot share one tooltip. All their names
-  are above it.
-- Rings and trinkets get two tooltips per set, one below the other, one for
-  each slot.
-- For a two-handed weapon, the set's main hand and off hand are shown one below
-  the other. The stat changes are on the upper tooltip and cover both.
-- A one-handed weapon is compared with the off hand only if the set holds a
-  weapon there as well.
-
-A set has no tooltip if it ignores the slot or already contains the item.
-
-Instead of an item, a tooltip can show a note:
-
-- **Empty slot**: The set leaves the slot empty.
-- **Not in your bags. These are the base stats of the item.**: The set's item
-  is neither equipped nor in your bags, for example because it is in the bank.
-  The tooltip then shows the item in its base form.
-- **Loading item data.**: The game does not know the set's item yet. Hover the
-  item again and the tooltip is there.
 
 ## Building from source
 
