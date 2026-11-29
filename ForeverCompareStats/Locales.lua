@@ -2,25 +2,18 @@
 
 local _, ns = ...
 
--- Nur die eigenen Texte stehen hier. Die Namen der Werte (Ausdauer, Rüstung
--- usw.) kommen aus den Textkonstanten des Spiels und sind damit schon in der
--- Sprache des Clients.
+-- Nur die eigenen Texte stehen hier. Alles andere in den Tooltips schreibt
+-- das Spiel selbst und damit schon in der Sprache des Clients.
 local L = {
-    HEADER = "Equipment sets",
-    SAME = "already in the set",
-    EMPTY = "empty slot",
-    NO_CHANGE = "same stats",
-    BASE = "(not in bags, base stats)",
-    LOADING = "loading item data, hover again",
+    EMPTY = "Empty slot",
+    BASE = "Not in your bags. These are the base stats of the item.",
+    LOADING = "Loading item data. Hover the item again.",
 }
 
 if GetLocale() == "deDE" then
-    L.HEADER = "Ausrüstungssets"
-    L.SAME = "bereits im Set"
-    L.EMPTY = "leerer Platz"
-    L.NO_CHANGE = "gleiche Werte"
-    L.BASE = "(nicht im Inventar, Grundwerte)"
-    L.LOADING = "Itemdaten werden geladen, erneut zeigen"
+    L.EMPTY = "Leerer Platz"
+    L.BASE = "Nicht im Inventar. Das sind die Grundwerte des Items."
+    L.LOADING = "Itemdaten werden geladen. Erneut auf das Item zeigen."
 end
 
 ns.L = L

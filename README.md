@@ -3,10 +3,10 @@
 # WoW Forever Compare Stats
 
 Ein Addon für World of Warcraft: Forever. Das Spiel vergleicht ein Item nur mit
-dem, was gerade angelegt ist. Dieses Addon vergleicht es zusätzlich mit jedem
-Set, das im Ausrüstungsmanager gespeichert ist. So sieht man an einem Drop
-sofort, ob er für das Tank-Set, das Heil-Set oder das PvP-Set eine Verbesserung
-ist, ohne die Sets durchzuwechseln.
+dem, was gerade angelegt ist. Dieses Addon stellt zusätzlich die Items der
+ersten drei Sets aus dem Ausrüstungsmanager daneben, jedes als vollständigen
+Item-Tooltip. So sieht man an einem Drop sofort, ob er für das Tank-Set, das
+Heil-Set oder das PvP-Set eine Verbesserung ist, ohne die Sets durchzuwechseln.
 
 ## Installieren
 
@@ -19,45 +19,48 @@ Wer lieber ein Archiv verschiebt: `just package` baut
 `dist/ForeverCompareStats-<Version>.zip`. Das Archiv enthält den Ordner und wird
 in `Interface\AddOns` entpackt.
 
-Einzustellen gibt es nichts. Ohne gespeicherte Sets zeigt das Addon nichts an.
+Einzustellen gibt es nichts.
+
+## Den Vergleich aufrufen
+
+Die Tooltips der Sets erscheinen immer zusammen mit dem Vergleich des Spiels:
+auf ein anlegbares Item zeigen und die Vergleichstaste halten, im Standard die
+Umschalttaste. Wer den Vergleich ohne Taste sehen will, schaltet ihn im Spiel
+dauerhaft ein, zum Beispiel mit `/console alwaysCompareItems 1`.
+
+Das gilt überall, wo das Spiel selbst vergleicht: in den Taschen, im
+Beutefenster, beim Händler und im Fenster eines angeklickten Chatlinks.
 
 ## Den Vergleich lesen
 
-Der Vergleich steht unten im Tooltip jedes anlegbaren Items, ob in der Tasche,
-im Beutefenster, beim Händler oder hinter einem Link im Chat:
+Neben dem Tooltip des Items steht zuerst der Vergleich des Spiels mit dem
+angelegten Item. Daran schließen die Tooltips der Sets an, in der Reihenfolge,
+in der der Ausrüstungsmanager die Sets auflistet. Verglichen wird mit den
+obersten drei.
 
-```
-Ausrüstungssets
-Tank, PvP: [Helm der Wacht]
-  +10 Ausdauer  +5 Beweglichkeit  -4 Stärke
-Heal: bereits im Set
-Angeln: leerer Platz
-  +20 Ausdauer  +5 Beweglichkeit
-```
+Über jedem Tooltip steht der Name des Sets. Der Tooltip zeigt das Item, das
+dieses Set auf dem Platz führt, und darunter, wie sich die Werte ändern, wenn
+das neue Item es ersetzt. Diese Zeilen schreibt das Spiel, genau wie bei seinem
+eigenen Vergleich.
 
-Jeder Eintrag nennt zuerst die Sets und dann das Item, das diese Sets auf dem
-Platz führen. Darunter steht, was sich ändert, wenn das neue Item es ersetzt:
-grün ist ein Gewinn, rot ein Verlust. Sets mit demselben Item auf dem Platz
-stehen in einer Zeile.
+- Führen mehrere Sets dasselbe Item auf dem Platz, teilen sie sich einen
+  Tooltip. Über ihm stehen dann alle Namen.
+- Bei Ringen und Schmuckstücken stehen je Set zwei Tooltips untereinander,
+  einer für jeden Platz.
+- Bei einer Zweihandwaffe stehen Waffenhand und Schildhand des Sets
+  untereinander. Die Änderung der Werte steht am oberen Tooltip und gilt für
+  beide zusammen.
+- Eine Einhandwaffe wird mit der Schildhand nur verglichen, wenn das Set dort
+  ebenfalls eine Waffe führt.
 
-- **bereits im Set**: Das Set enthält genau dieses Item.
-- **leerer Platz**: Das Set lässt den Platz leer.
-- **gleiche Werte**: Das neue Item ändert an den Werten nichts.
-- **(nicht im Inventar, Grundwerte)**: Das Item des Sets ist weder angelegt noch
-  in den Taschen, zum Beispiel weil es in der Bank liegt. Verglichen wird dann
-  mit den Grundwerten dieses Items.
-- **Itemdaten werden geladen**: Das Spiel kennt das Item des Sets noch nicht.
-  Beim nächsten Zeigen auf das Item steht der Vergleich da.
+Ein Set hat keinen Tooltip, wenn es den Platz ignoriert oder das Item schon
+enthält.
 
-Ein Set, das den Platz ignoriert, fehlt in der Liste.
+Statt eines Items kann in einem Tooltip auch ein Hinweis stehen:
 
-Bei Ringen und Schmuckstücken gibt es je Set zwei Einträge, einen für jeden
-Platz. Eine Zweihandwaffe wird mit Waffenhand und Schildhand zusammen
-verglichen. Eine Einhandwaffe wird mit der Schildhand nur verglichen, wenn das
-Set dort ebenfalls eine Waffe führt.
-
-## Was nicht verglichen wird
-
-Verglichen werden die Werte, die das Spiel zu einem Item als Zahl meldet, etwa
-Ausdauer, Rüstung oder Schaden pro Sekunde. Effekte, die im Tooltip als Text
-stehen, wie „Benutzen: …“, tauchen im Vergleich nicht auf.
+- **Leerer Platz**: Das Set lässt den Platz leer.
+- **Nicht im Inventar. Das sind die Grundwerte des Items.**: Das Item des Sets
+  ist weder angelegt noch in den Taschen, zum Beispiel weil es in der Bank
+  liegt. Der Tooltip zeigt dann das Item in seiner Grundform.
+- **Itemdaten werden geladen.**: Das Spiel kennt das Item des Sets noch nicht.
+  Beim nächsten Zeigen auf das Item steht der Tooltip da.

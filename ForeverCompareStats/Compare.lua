@@ -2,6 +2,10 @@
 
 local _, ns = ...
 
+-- Mit so vielen Sets wird verglichen. Es zählen die obersten Sets in der
+-- Liste des Ausrüstungsmanagers.
+local MAX_SETS = 3
+
 -- Welche Ausrüstungsplätze ein Item je nach itemEquipLoc ersetzen kann. Jeder
 -- Eintrag ist eine Liste von Alternativen, und jede Alternative ist die Liste
 -- der Plätze, die das Item dabei gleichzeitig verdrängt. Ein Ring hat zwei
@@ -44,6 +48,9 @@ local ALTERNATIVES = {
 --   empty (boolean): true, wenn das Set den Platz leert. Dann fehlt der Rest.
 --   link (string|nil): Itemlink. nil, solange der Client die Itemdaten noch
 --       nicht geladen hat.
+--   bag, slot (number|nil): wo das Item liegt. Mit bag ist es ein Platz in
+--       einer Tasche, ohne bag ein Ausrüstungsplatz des Charakters. Beide
+--       fehlen, wenn base gesetzt ist.
 --   id (number|nil): Item-ID, nur gesetzt, wenn base gesetzt ist.
 --   base (boolean|nil): true, wenn der Link nur aus der Item-ID stammt.
 local function SetItem(locations, itemIDs, slot)
@@ -55,17 +62,19 @@ local function SetItem(locations, itemIDs, slot)
         return { empty = true }
     end
 
-    local link
     if location ~= EQUIPMENT_SET_ITEM_MISSING then
         local where = EquipmentManager_GetLocationData(location)
         if where.isBags then
-            link = C_Container.GetContainerItemLink(where.bag, where.slot)
+            local link = C_Container.GetContainerItemLink(where.bag, where.slot)
+            if link then
+                return { link = link, bag = where.bag, slot = where.slot }
+            end
         elseif where.isPlayer or where.isBank then
-            link = GetInventoryItemLink("player", where.slot)
+            local link = GetInventoryItemLink("player", where.slot)
+            if link then
+                return { link = link, slot = where.slot }
+            end
         end
-    end
-    if link then
-        return { link = link }
     end
 
     -- Das Item ist nicht greifbar: es fehlt, oder es liegt in der Bank und
@@ -116,7 +125,8 @@ local function Replaced(equipLoc, locations, itemIDs)
         -- Eine Einhandwaffe passt in die Schildhand nur bei Beidhändigkeit.
         -- Ob der Charakter sie beherrscht, lässt sich am Set ablesen: führt
         -- es dort schon eine Waffe, ist der Vergleich sinnvoll. Gegen einen
-        -- Schild oder einen leeren Platz wäre er nur Rauschen im Tooltip.
+        -- Schild oder einen leeren Platz wäre er nur ein weiterer Tooltip
+        -- ohne Aussage.
         local pointless = equipLoc == "INVTYPE_WEAPON"
             and slots[1] == INVSLOT_OFFHAND
             and not IsWeapon(items[1])
@@ -128,120 +138,94 @@ local function Replaced(equipLoc, locations, itemIDs)
     return result
 end
 
--- Rechnet aus, wie sich die Werte ändern, wenn das Item mit den Werten
--- newStats die Items in oldItems ersetzt.
---
--- Rückgabe: nil, wenn zu einem der alten Items noch keine Daten geladen sind.
--- Sonst eine Liste von Tabellen { label = string, value = number }. Gewinne
--- stehen vor Verlusten, innerhalb davon ist nach label sortiert. Werte, die
--- sich nicht ändern, fehlen.
-local function Delta(newStats, oldItems)
-    local diff = {}
-    for key, value in pairs(newStats) do
-        diff[key] = value
-    end
-    for _, item in ipairs(oldItems) do
-        local stats = item.link and C_Item.GetItemStats(item.link)
-        if not stats then
-            return nil
-        end
-        for key, value in pairs(stats) do
-            diff[key] = (diff[key] or 0) - value
+-- Prüft, ob unter den Items aus Replaced das Item mit dem angegebenen Link
+-- und der angegebenen Item-ID selbst ist.
+local function Contains(replaced, link, itemID)
+    for _, items in ipairs(replaced) do
+        for _, item in ipairs(items) do
+            if item.link == link or (item.base and item.id == itemID) then
+                return true
+            end
         end
     end
-
-    local list = {}
-    for key, value in pairs(diff) do
-        -- Schaden pro Sekunde ist eine Kommazahl. Auf eine Nachkommastelle
-        -- gerundet verschwinden die Reste der Gleitkommarechnung, die sonst
-        -- als "+0.0" im Tooltip stünden.
-        value = math.floor(value * 10 + 0.5) / 10
-        if value ~= 0 then
-            list[#list + 1] = { label = _G[key] or key, value = value }
-        end
-    end
-    table.sort(list, function(a, b)
-        if (a.value > 0) ~= (b.value > 0) then
-            return a.value > 0
-        end
-        return a.label < b.label
-    end)
-    return list
+    return false
 end
 
--- Vergleicht ein Item mit allen gespeicherten Ausrüstungssets.
+-- Macht aus dem Ergebnis von Replaced die Einträge einer Spalte, einen je
+-- Tooltip, und dazu einen Schlüssel, an dem sich Spalten mit gleichem Inhalt
+-- erkennen lassen. Den Aufbau eines Eintrags beschreibt ns.Columns.
+local function Entries(replaced)
+    local entries, keys = {}, {}
+    for _, items in ipairs(replaced) do
+        if #items == 0 then
+            entries[#entries + 1] = { empty = true }
+            keys[#keys + 1] = "empty"
+        end
+        for i, item in ipairs(items) do
+            -- Verdrängt das neue Item zwei Items auf einmal, steht die
+            -- Änderung der Werte nur am ersten der beiden Tooltips, und zwar
+            -- für beide zusammen. So macht es das Spiel in seinem eigenen
+            -- Vergleich auch.
+            entries[#entries + 1] = {
+                item = item,
+                paired = i == 1 and items[2] or nil,
+                noDelta = i > 1 or nil,
+            }
+            keys[#keys + 1] = item.link or ("id:" .. item.id)
+        end
+    end
+    return entries, table.concat(keys, "+")
+end
+
+-- Stellt zusammen, womit ein Item verglichen wird: mit den Items, die die
+-- ersten MAX_SETS Sets des Ausrüstungsmanagers auf den betroffenen Plätzen
+-- führen.
 --
 -- link (string): Itemlink des Items, das verglichen wird.
 --
--- Rückgabe: eine Liste von Gruppen in der Reihenfolge der Sets. Sets, die auf
--- dem betroffenen Platz dasselbe Item führen, teilen sich eine Gruppe. Die
--- Liste ist leer, wenn das Item nicht anlegbar ist oder kein Set den Platz
--- führt. Jede Gruppe ist eine Tabelle:
---   sets (table): Namen der Sets dieser Gruppe.
---   kind (string): "same", wenn die Sets das Item schon enthalten.
---       "pending", wenn Itemdaten noch geladen werden. Sonst "delta".
---   items (table): nur bei "delta". Die Items der Sets, die ersetzt würden,
---       wie SetItem sie liefert. Leer, wenn die Sets den Platz leeren.
---   delta (table): nur bei "delta". Die Änderung der Werte, wie Delta sie
---       liefert.
-function ns.Compare(link)
+-- Rückgabe: eine Liste von Spalten in der Reihenfolge der Sets. Sets, die auf
+-- den betroffenen Plätzen dieselben Items führen, teilen sich eine Spalte.
+-- Ein Set, das die Plätze ignoriert oder das Item schon enthält, hat keine
+-- Spalte. Die Liste ist leer, wenn das Item nicht anlegbar ist. Jede Spalte
+-- ist eine Tabelle:
+--   sets (table): Namen der Sets dieser Spalte.
+--   entries (table): die Tooltips der Spalte von oben nach unten. Jeder
+--       Eintrag ist eine Tabelle:
+--         empty (boolean|nil): true, wenn die Sets den Platz leeren. Dann
+--             fehlt der Rest.
+--         item (table): das Item der Sets, wie SetItem es liefert.
+--         paired (table|nil): ein zweites Item, das zusammen mit item
+--             verdrängt würde (Schildhand bei einer Zweihandwaffe).
+--         noDelta (boolean|nil): true, wenn die Änderung der Werte schon am
+--             Eintrag davor steht.
+function ns.Columns(link)
     local itemID, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
-    local newStats = ALTERNATIVES[equipLoc] and C_Item.GetItemStats(link)
-    if not newStats then
+    if not ALTERNATIVES[equipLoc] then
         return {}
     end
 
-    local groups, byKey = {}, {}
-    local function Join(key, setName, makeGroup)
-        local group = byKey[key]
-        if not group then
-            group = makeGroup()
-            group.sets = {}
-            byKey[key] = group
-            groups[#groups + 1] = group
-        end
-        group.sets[#group.sets + 1] = setName
-    end
-
-    for _, setID in ipairs(C_EquipmentSet.GetEquipmentSetIDs()) do
-        local setName = C_EquipmentSet.GetEquipmentSetInfo(setID)
-        local locations = C_EquipmentSet.GetItemLocations(setID)
-        local itemIDs = C_EquipmentSet.GetItemIDs(setID)
+    local columns, byKey = {}, {}
+    -- SortEquipmentSetIDs ordnet die Sets so, wie der Ausrüstungsmanager sie
+    -- auflistet. "Die ersten drei" sind damit die, die der Spieler dort oben
+    -- sieht.
+    local setIDs = SortEquipmentSetIDs(C_EquipmentSet.GetEquipmentSetIDs())
+    for i = 1, math.min(MAX_SETS, #setIDs) do
+        local setName = C_EquipmentSet.GetEquipmentSetInfo(setIDs[i])
+        local locations = C_EquipmentSet.GetItemLocations(setIDs[i])
+        local itemIDs = C_EquipmentSet.GetItemIDs(setIDs[i])
         if setName and locations and itemIDs then
             local replaced = Replaced(equipLoc, locations, itemIDs)
-
-            local contained = false
-            for _, items in ipairs(replaced) do
-                for _, item in ipairs(items) do
-                    if item.link == link or (item.base and item.id == itemID) then
-                        contained = true
-                    end
+            if #replaced > 0 and not Contains(replaced, link, itemID) then
+                local entries, key = Entries(replaced)
+                local column = byKey[key]
+                if not column then
+                    column = { sets = {}, entries = entries }
+                    byKey[key] = column
+                    columns[#columns + 1] = column
                 end
-            end
-
-            if contained then
-                -- Enthält das Set den Ring schon auf einem Platz, hilft der
-                -- Vergleich mit dem zweiten Ringplatz niemandem. Das Set
-                -- bekommt deshalb nur den einen Hinweis.
-                Join("same", setName, function()
-                    return { kind = "same" }
-                end)
-            else
-                for _, items in ipairs(replaced) do
-                    local parts = {}
-                    for i, item in ipairs(items) do
-                        parts[i] = item.link or ("id:" .. item.id)
-                    end
-                    Join(table.concat(parts, "+"), setName, function()
-                        local delta = Delta(newStats, items)
-                        if not delta then
-                            return { kind = "pending" }
-                        end
-                        return { kind = "delta", items = items, delta = delta }
-                    end)
-                end
+                column.sets[#column.sets + 1] = setName
             end
         end
     end
-    return groups
+    return columns
 end

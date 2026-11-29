@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Forever Compare Stats
-## Notes: Compares an item with every saved equipment set, not only with the equipped item.
-## Notes-deDE: Vergleicht ein Item mit allen gespeicherten Ausrüstungssets, nicht nur mit dem angelegten Item.
+## Notes: Compares an item with your first three equipment sets, not only with the equipped item.
+## Notes-deDE: Vergleicht ein Item mit den ersten drei Ausrüstungssets, nicht nur mit dem angelegten Item.
 ## Author: Manuel Hilgert
-## Version: 0.1.0
+## Version: 0.2.0
 
 Locales.lua
 Compare.lua
