@@ -7,7 +7,7 @@ Alpha (vor 1.0): nur Smoke-Tests (Sekunden), keine Rückwärtskompatibilität. R
 
 ## Befehle
 - Schnell: `just fast` (luacheck, dann `tests/smoke.lua`; unter 1 s)
-- Paket: `just package` baut `dist/ForeverCompareStats-<Version>.zip`
+- Paket: `just package` baut `dist/ForeverCompareStats-<Version>-forever.zip`
 - Voraussetzungen: `lua5.1`, `luacheck` (apt: `lua5.1`, `lua-check`), `zip`
 
 ## Struktur
