@@ -16,7 +16,7 @@ Heil-Set oder das PvP-Set eine Verbesserung ist, ohne die Sets durchzuwechseln.
 2. Das Spiel neu starten oder `/reload` eingeben.
 
 Wer lieber ein Archiv verschiebt: `just package` baut
-`dist/ForeverCompareStats-<Version>.zip`. Das Archiv enthält den Ordner und wird
+`dist/ForeverCompareStats-<Version>-forever.zip`. Das Archiv enthält den Ordner und wird
 in `Interface\AddOns` entpackt.
 
 Einzustellen gibt es nichts.

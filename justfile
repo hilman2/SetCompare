@@ -1,6 +1,9 @@
 addon := "ForeverCompareStats"
 version := `sed -n 's/^## Version: //p' ForeverCompareStats/ForeverCompareStats.toc`
 
+# WowUp sucht in einem GitHub-Release das Archiv, dessen Name auf -forever endet.
+zip := "dist/" + addon + "-" + version + "-forever.zip"
+
 # Lint und Smoke-Test.
 fast: lint test
 
@@ -10,9 +13,9 @@ lint:
 test:
     lua5.1 tests/smoke.lua
 
-# Baut dist/ForeverCompareStats-<Version>.zip zum Entpacken nach Interface/AddOns.
+# Baut das Archiv zum Entpacken nach Interface/AddOns.
 package:
     mkdir -p dist
-    rm -f dist/{{addon}}-{{version}}.zip
-    zip -q -r dist/{{addon}}-{{version}}.zip {{addon}}
-    @echo dist/{{addon}}-{{version}}.zip
+    rm -f {{zip}}
+    zip -q -r {{zip}} {{addon}}
+    @echo {{zip}}
