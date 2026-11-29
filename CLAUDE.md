@@ -1,6 +1,6 @@
 # Set Compare
 
-Addon für World of Warcraft: Forever (Client 1.60.1, Interface 16001). Neben den Vergleich des Spiels mit dem angelegten Item stellt es die Items ausgewählter Sets aus dem Ausrüstungsmanager, jedes als vollständigen Item-Tooltip. Der Projektordner heißt noch `wow-forever-compare-stats`, das GitHub-Repo `hilman2/SetCompare`.
+Addon für World of Warcraft: Forever (Client 1.60.1, Interface 16001). Neben den Vergleich des Spiels mit dem angelegten Item stellt es die Items ausgewählter Sets aus dem Ausrüstungsmanager, jedes als vollständigen Item-Tooltip. Die Tooltips stehen als Reihe im unteren Drittel des Bildschirms. Der Projektordner heißt noch `wow-forever-compare-stats`, das GitHub-Repo `hilman2/SetCompare`.
 
 ## Status
 Alpha (vor 1.0): nur Smoke-Tests (Sekunden), keine Rückwärtskompatibilität. Regeln siehe globale CLAUDE.md.
@@ -15,9 +15,9 @@ Alpha (vor 1.0): nur Smoke-Tests (Sekunden), keine Rückwärtskompatibilität. R
 
 ## Struktur
 - `SetCompare/`: das Addon, so wie es nach `Interface/AddOns` kommt. Der Ordner heißt wie die `.toc`, sonst lädt der Client es nicht.
-  - `Compare.lua`: liest die Sets aus, führt die Auswahl des Spielers (`SetCompareCharDB`, je Charakter) und stellt zusammen, mit welchen Items verglichen wird. Kennt keinen Tooltip.
-  - `Tooltip.lua`: hängt sich an `TooltipComparisonManager` des Clients, füllt die eigenen Tooltips und setzt sie neben die des Spiels.
-  - `Settings.lua`: die Seite in den Einstellungen des Spiels mit einer Checkbox je Set, dazu `/setcompare` und der Eintrag im Addon-Fach.
+  - `Compare.lua`: liest die Sets aus, führt die Auswahl der Sets (`SetCompareCharDB`, je Charakter) und die Einstellung, ob der Vergleich des Spiels ausgeblendet wird (`SetCompareDB`, je Account), und stellt zusammen, mit welchen Items verglichen wird. Kennt keinen Tooltip.
+  - `Tooltip.lua`: hängt sich an `TooltipComparisonManager` des Clients, füllt die eigenen Tooltips und setzt sie zusammen mit denen des Spiels als Reihe in das untere Drittel des Bildschirms.
+  - `Settings.lua`: die Seite in den Einstellungen des Spiels mit der Checkbox zum Ausblenden des Vergleichs des Spiels und einer Checkbox je Set, dazu `/setcompare` und der Eintrag im Addon-Fach.
   - `Locales.lua`: die eigenen Texte, Englisch und Deutsch.
   - `icon.tga`: das Icon für die Addon-Liste, erzeugt aus `assets/icon.svg`.
 - `tests/smoke.lua`: baut die Spiel-API nach, lädt das Addon und prüft, welche Tooltips erscheinen, was in ihnen steht und woran sie hängen.

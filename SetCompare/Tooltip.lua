@@ -1,7 +1,8 @@
 -- Copyright (c) 2026 Manuel Hilgert <hilman2@gmail.com>
 
--- Zeigt neben den Vergleichstooltips des Spiels weitere Tooltips an, einen je
--- Item aus ns.Columns. Vorbild ist TooltipComparisonManager aus dem Client
+-- Zeigt zu den Vergleichstooltips des Spiels weitere Tooltips an, einen je
+-- Item aus ns.Columns, und setzt alle zusammen als Reihe in das untere Drittel
+-- des Bildschirms. Vorbild ist TooltipComparisonManager aus dem Client
 -- (Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua): dieselbe
 -- Vorlage für die Fenster, derselbe Weg, sie zu füllen, und dieselbe Funktion
 -- für die Änderung der Werte.
@@ -13,16 +14,28 @@ local L = ns.L
 -- Wert ist der des Spiels für "Angelegt".
 local HEADER_PADDING = 30
 
+-- So weit ragt die Beschriftung über ihren Tooltip hinaus. Der Wert ist die
+-- Höhe von CompareHeader in ShoppingTooltipTemplate.
+local HEADER_HEIGHT = 22
+
 -- Abstand zwischen zwei Tooltips, die in einer Spalte untereinander stehen.
--- Die Beschriftung des unteren Tooltips ragt 22 Pixel über ihn hinaus und
--- braucht diesen Platz.
-local STACK_GAP = 24
+-- Die Beschriftung des unteren Tooltips braucht diesen Platz.
+local STACK_GAP = HEADER_HEIGHT + 2
+
+-- So viel Abstand hält die Reihe der Tooltips mindestens zum unteren
+-- Bildschirmrand.
+local BOTTOM_MARGIN = 8
 
 local frames = {}
 
--- An welchem Tooltip die eigenen Tooltips gerade hängen und für welches Item
--- sie gefüllt sind. Beides ist nil, solange keiner sichtbar ist.
+-- Zu welchem Tooltip des Spiels die eigenen Tooltips gerade gehören und für
+-- welches Item sie gefüllt sind. Beides ist nil, solange das Addon zu keinem
+-- Item etwas zusammengestellt hat.
 local owner, shownFor
+
+-- Die sichtbaren eigenen Tooltips: je Spalte aus ns.Columns eine Liste ihrer
+-- Tooltips von oben nach unten.
+local stacks = {}
 
 local function Acquire(index)
     local tip = frames[index]
@@ -40,7 +53,7 @@ local function HideAll()
     for _, tip in ipairs(frames) do
         tip:Hide()
     end
-    owner, shownFor = nil, nil
+    owner, shownFor, stacks = nil, nil, {}
 end
 
 -- Liefert die Tooltipdaten zu einem Item, wie ns.Columns es in entry.item
@@ -88,7 +101,6 @@ end
 --     TooltipComparisonManager:CompareItem übergibt.
 local function Fill(tip, tooltip, header, entry, comparisonItem)
     tip:SetOwner(tooltip, "ANCHOR_NONE")
-    tip:ClearAllPoints()
     tip:ClearLines()
 
     -- ClearLines blendet die Beschriftung aus. Sie wird deshalb erst danach
@@ -115,63 +127,113 @@ local function Fill(tip, tooltip, header, entry, comparisonItem)
     tip:Show()
 end
 
--- Setzt die gefüllten Tooltips neben den Tooltip des Spiels und dessen
--- eigene Vergleichstooltips.
+-- Liefert, wie weit links die Reihe der Tooltips beginnt: so, dass sie
+-- waagerecht in der Bildschirmmitte steht. Läge sie dort über dem Tooltip des
+-- Spiels, rückt sie neben ihn, auf die Seite, die näher an der Mitte liegt.
+-- Passt sie auf keiner Seite neben ihn, bleibt sie in der Mitte.
 --
 -- tooltip: der Tooltip des Spiels, zu dem verglichen wird.
--- stacks (table): je Spalte eine Liste ihrer Tooltips von oben nach unten.
-local function Layout(tooltip, stacks)
-    -- Der Tooltip des Spiels und seine Vergleichstooltips bilden einen Block.
-    -- Die eigenen Spalten schließen außen an diesen Block an.
-    local leftmost, rightmost = tooltip, tooltip
+-- rowWidth, rowHeight (number): Breite und Höhe der Reihe.
+-- top (number): Abstand der Oberkante der Reihe vom unteren Bildschirmrand.
+local function RowLeft(tooltip, rowWidth, rowHeight, top)
+    local screenWidth = UIParent:GetWidth()
+    local centered = (screenWidth - rowWidth) / 2
+
+    -- Ein Tooltip, den das Spiel noch nicht platziert hat, hat keine Kanten.
+    local tipLeft, tipRight = tooltip:GetLeft(), tooltip:GetRight()
+    local tipTop, tipBottom = tooltip:GetTop(), tooltip:GetBottom()
+    if not (tipLeft and tipRight and tipTop and tipBottom) then
+        return centered
+    end
+
+    local apart = tipBottom >= top + HEADER_HEIGHT or tipTop <= top - rowHeight
+        or tipRight <= centered or tipLeft >= centered + rowWidth
+    if apart then
+        return centered
+    end
+
+    local leftOf, rightOf = tipLeft - rowWidth, tipRight
+    local fitsLeft, fitsRight = leftOf >= 0, rightOf + rowWidth <= screenWidth
+    if fitsLeft and (not fitsRight or centered - leftOf <= rightOf - centered) then
+        return leftOf
+    elseif fitsRight then
+        return rightOf
+    end
+    return centered
+end
+
+-- Setzt alle Vergleichstooltips zu tooltip als eine Reihe in das untere
+-- Drittel des Bildschirms: links die des Spiels mit dem angelegten Item,
+-- soweit sie sichtbar sind, daneben die eigenen Spalten aus stacks.
+--
+-- Die Reihe steht dort und nicht neben dem Tooltip des Spiels, weil sie neben
+-- ihm das Fenster überdeckt, in dem der Spieler gerade ein Item ansieht, etwa
+-- das Auktionshaus oder einen Händler. Diese Fenster stehen oben links.
+local function Arrange(tooltip)
+    local row = {}
+    local equipped = {}
     for _, shopping in ipairs(tooltip.shoppingTooltips) do
         if shopping:IsShown() then
-            if shopping:GetLeft() < leftmost:GetLeft() then
-                leftmost = shopping
-            end
-            if shopping:GetRight() > rightmost:GetRight() then
-                rightmost = shopping
-            end
+            equipped[#equipped + 1] = shopping
         end
     end
+    if #equipped > 0 then
+        row[1] = equipped
+    end
+    for _, stack in ipairs(stacks) do
+        row[#row + 1] = stack
+    end
+    if #row == 0 then
+        return
+    end
 
-    local widths, needed = {}, 0
-    for i, stack in ipairs(stacks) do
-        widths[i] = 0
+    local widths, rowWidth, rowHeight = {}, 0, 0
+    for i, stack in ipairs(row) do
+        local width, height = 0, (#stack - 1) * STACK_GAP
         for _, tip in ipairs(stack) do
-            widths[i] = math.max(widths[i], tip:GetWidth())
+            width = math.max(width, tip:GetWidth())
+            height = height + tip:GetHeight()
         end
-        needed = needed + widths[i]
+        widths[i] = width
+        rowWidth = rowWidth + width
+        rowHeight = math.max(rowHeight, height)
     end
 
-    -- Die Spalten setzen die Reihe fort, die das Spiel angefangen hat, und
-    -- stehen sonst rechts. Reicht der Platz auf dieser Seite nicht und ist
-    -- auf der anderen mehr, wechseln die Spalten die Seite. Sonst lägen sie
-    -- über dem Block.
-    local spaceLeft = leftmost:GetLeft()
-    local spaceRight = GetScreenWidth() - rightmost:GetRight()
-    local toLeft = leftmost ~= tooltip
-    if toLeft and needed > spaceLeft and spaceRight > spaceLeft then
-        toLeft = false
-    elseif not toLeft and needed > spaceRight and spaceLeft > spaceRight then
-        toLeft = true
-    end
+    -- Die Oberkanten aller Spalten liegen auf einem Drittel der
+    -- Bildschirmhöhe. Ist die höchste Spalte höher als dieses Drittel, rückt
+    -- die Reihe so weit nach oben, dass die Spalte über dem unteren Rand
+    -- endet.
+    local top = math.max(UIParent:GetHeight() / 3, rowHeight + BOTTOM_MARGIN)
+    local left = RowLeft(tooltip, rowWidth, rowHeight, top)
 
-    local point = toLeft and "TOPRIGHT" or "TOPLEFT"
-    local outer = toLeft and "TOPLEFT" or "TOPRIGHT"
-    local below = toLeft and "BOTTOMRIGHT" or "BOTTOMLEFT"
-    local previous = toLeft and leftmost or rightmost
-    -- Um so viel ist die vorige Spalte breiter als ihr oberster Tooltip, an
-    -- dem die nächste Spalte hängt.
-    local overhang = 0
-    for i, stack in ipairs(stacks) do
-        stack[1]:SetPoint(point, previous, outer, toLeft and -overhang or overhang, 0)
-        for j = 2, #stack do
-            stack[j]:SetPoint(point, stack[j - 1], below, 0, -STACK_GAP)
+    for i, stack in ipairs(row) do
+        for j, tip in ipairs(stack) do
+            -- Arrange läuft mehrmals für dieselben Tooltips, und die des
+            -- Spiels tragen noch die Anker, die das Spiel ihnen gab.
+            tip:ClearAllPoints()
+            if j == 1 then
+                tip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+            else
+                tip:SetPoint("TOPLEFT", stack[j - 1], "BOTTOMLEFT", 0, -STACK_GAP)
+            end
         end
-        previous = stack[1]
-        overhang = widths[i] - stack[1]:GetWidth()
+        left = left + widths[i]
     end
+end
+
+-- Bringt die Vergleichstooltips zu tooltip auf den Stand der eigenen Spalten:
+-- blendet die des Spiels aus, wenn der Spieler es so eingestellt hat, und
+-- ordnet die übrigen an.
+local function Apply(tooltip)
+    -- Ohne eigene Spalte bleibt der Vergleich des Spiels stehen. Sonst sähe
+    -- der Spieler zu einem Item, das in keinem ausgewählten Set einen Platz
+    -- hat, gar keinen Vergleich.
+    if #stacks > 0 and ns.HidesEquipped() then
+        for _, shopping in ipairs(tooltip.shoppingTooltips) do
+            shopping:Hide()
+        end
+    end
+    Arrange(tooltip)
 end
 
 local function ShowColumns(tooltip, comparisonItem)
@@ -179,7 +241,7 @@ local function ShowColumns(tooltip, comparisonItem)
     local columns = link and ns.Columns(link) or {}
 
     local used = 0
-    local stacks = {}
+    stacks = {}
     for i, column in ipairs(columns) do
         local header = table.concat(column.sets, ", ")
         stacks[i] = {}
@@ -192,9 +254,14 @@ local function ShowColumns(tooltip, comparisonItem)
     for index = used + 1, #frames do
         frames[index]:Hide()
     end
-    if used > 0 then
-        Layout(tooltip, stacks)
-    end
+end
+
+local function IsSupported(tooltip)
+    return tooltip == GameTooltip or tooltip == ItemRefTooltip
+end
+
+local function Key(comparisonItem)
+    return comparisonItem.guid or comparisonItem.hyperlink
 end
 
 -- Das Spiel ruft CompareItem auf, wann immer es seine Vergleichstooltips
@@ -203,20 +270,35 @@ end
 -- eigenen Tooltips erscheinen damit genau dann, wenn auch der Vergleich des
 -- Spiels erscheint.
 hooksecurefunc(TooltipComparisonManager, "CompareItem", function(_, comparisonItem, tooltip)
-    if not comparisonItem or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then
+    if not comparisonItem or not IsSupported(tooltip) then
         return
     end
 
     -- Solange die Maus auf einem Item steht, kommt der Aufruf mehrmals pro
     -- Sekunde. Die Tooltips werden nur neu gebaut, wenn sich das Item
-    -- geändert hat.
-    local key = comparisonItem.guid or comparisonItem.hyperlink
+    -- geändert hat. Für ein unverändertes Item hat der Hook an
+    -- AnchorShoppingTooltips in diesem Aufruf schon alles angeordnet.
+    local key = Key(comparisonItem)
     if owner == tooltip and shownFor == key then
         return
     end
 
     ShowColumns(tooltip, comparisonItem)
     owner, shownFor = tooltip, key
+    Apply(tooltip)
+end)
+
+-- Mit AnchorShoppingTooltips zeigt das Spiel seine Vergleichstooltips und
+-- setzt sie neben den Tooltip des Items. Das tut es bei jedem CompareItem
+-- und dazu, wenn der Spieler mit CycleItem zum nächsten angelegten Item
+-- wechselt. Danach muss jedes Mal neu ausgeblendet und angeordnet werden.
+hooksecurefunc(TooltipComparisonManager, "AnchorShoppingTooltips", function(self)
+    -- Bei einem neuen Item stammen die eigenen Spalten noch vom vorigen.
+    -- Dann folgt der Hook an CompareItem, baut sie neu und ordnet an.
+    local item = self.comparisonItem
+    if owner and self.tooltip == owner and item and Key(item) == shownFor then
+        Apply(owner)
+    end
 end)
 
 -- Clear räumt die Vergleichstooltips des Spiels ab: wenn der Tooltip

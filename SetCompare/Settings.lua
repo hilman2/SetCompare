@@ -1,7 +1,9 @@
 -- Copyright (c) 2026 Manuel Hilgert <hilman2@gmail.com>
 
--- Die Seite des Addons in den Einstellungen des Spiels: eine Checkbox je Set
--- des Charakters. Angehakt heißt, dass mit dem Set verglichen wird.
+-- Die Seite des Addons in den Einstellungen des Spiels: oben die Checkbox,
+-- die den Vergleich des Spiels mit dem angelegten Item ausblendet, darunter
+-- eine Checkbox je Set des Charakters. Bei einem Set heißt angehakt, dass mit
+-- ihm verglichen wird.
 
 local addonName, ns = ...
 local L = ns.L
@@ -19,8 +21,18 @@ local heading = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 heading:SetPoint("TOPLEFT", 16, -16)
 heading:SetText(title)
 
+local hideEquipped = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+-- Der Haken einer Checkbox sitzt 4 Pixel rechts von ihrem linken Rand. Um so
+-- viel ist sie nach links versetzt, damit er unter der Überschrift steht.
+hideEquipped:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", -4, -8)
+hideEquipped.Text:SetFontObject("GameFontHighlight")
+hideEquipped.Text:SetText(L.HIDE_EQUIPPED:format(EQUIPPED))
+hideEquipped:SetScript("OnClick", function(self)
+    ns.SetHidesEquipped(self:GetChecked())
+end)
+
 local intro = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-intro:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
+intro:SetPoint("TOPLEFT", hideEquipped, "BOTTOMLEFT", 4, -12)
 intro:SetPoint("RIGHT", -16, 0)
 intro:SetJustifyH("LEFT")
 intro:SetText(L.SETTINGS_INTRO)
@@ -49,10 +61,12 @@ local function AcquireCheck(index)
     return check
 end
 
--- Bringt die Checkboxen auf den Stand der Sets. Sets können dazukommen,
--- wegfallen und umbenannt werden, während das Spiel läuft. Die Seite wird
--- deshalb bei jedem Öffnen neu befüllt und nicht einmal beim Laden.
+-- Bringt die Checkboxen auf den Stand der Einstellungen und der Sets. Sets
+-- können dazukommen, wegfallen und umbenannt werden, während das Spiel läuft.
+-- Die Seite wird deshalb bei jedem Öffnen neu befüllt und nicht einmal beim
+-- Laden.
 local function Refresh()
+    hideEquipped:SetChecked(ns.HidesEquipped())
     local sets = ns.Sets()
     noSets:SetShown(#sets == 0)
     for i, set in ipairs(sets) do
@@ -78,6 +92,7 @@ panel:RegisterEvent("EQUIPMENT_SETS_CHANGED")
 -- Das Spiel ruft OnDefault auf, wenn der Spieler in den Einstellungen die
 -- Standardwerte wiederherstellt.
 function panel.OnDefault()
+    ns.SetHidesEquipped(false)
     ns.ResetSelection()
     Refresh()
 end

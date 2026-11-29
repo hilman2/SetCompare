@@ -29,6 +29,12 @@ without a key, turn it on permanently, for example with
 This works wherever the game itself compares: in your bags, in the loot window,
 at a vendor and in the window of a chat link you clicked.
 
+The comparison is a row of tooltips in the lower third of the screen, centered.
+The game puts its comparison next to the item's tooltip. With several sets, the
+row would cover the window you are looking at there, such as the auction house
+or a vendor. If the item's tooltip is in the lower third itself, the row moves
+beside it.
+
 ## Choosing the sets
 
 Type `/setcompare`, or open the game's settings and pick "Set Compare" under
@@ -38,10 +44,22 @@ equipment manager are checked.
 
 The choice is saved per character.
 
+## Hiding the equipped item
+
+Your equipped item is usually part of one of your sets, so the row shows it
+twice. To drop the game's own tooltip from the row, check
+**Hide the game's "Equipped" tooltip while set tooltips are shown** at the top
+of the settings page.
+
+If no set has a tooltip for an item, the game's tooltip stays. Otherwise you
+would see no comparison at all.
+
+This setting applies to all your characters.
+
 ## Reading the comparison
 
-Next to the item's tooltip comes the game's comparison with the equipped item.
-The tooltips of your sets follow, in the order of the equipment manager.
+The row starts with the game's comparison with the equipped item. The tooltips
+of your sets follow, in the order of the equipment manager.
 
 The name of the set is above each tooltip. The tooltip shows the item that the
 set holds in that slot, and below it how your stats change if the new item
