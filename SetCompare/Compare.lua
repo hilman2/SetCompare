@@ -2,9 +2,60 @@
 
 local _, ns = ...
 
--- Mit so vielen Sets wird verglichen. Es zählen die obersten Sets in der
--- Liste des Ausrüstungsmanagers.
-local MAX_SETS = 3
+-- So viele Sets sind ausgewählt, solange der Spieler in den Einstellungen
+-- nichts anderes festlegt: die obersten in der Liste des Ausrüstungsmanagers.
+local DEFAULT_SETS = 3
+
+-- Liefert die Auswahl des Spielers aus den gespeicherten Variablen des
+-- Charakters: eine Tabelle Setname -> true oder false. Ein Set ohne Eintrag
+-- folgt der Vorgabe aus DEFAULT_SETS.
+--
+-- Der Schlüssel ist der Name des Sets und nicht seine ID. Ob das Spiel die ID
+-- eines gelöschten Sets neu vergibt, ist nicht geprüft. Am Namen hängt die
+-- Auswahl in jedem Fall an dem Set, das der Spieler meint.
+local function Choices()
+    SetCompareCharDB = SetCompareCharDB or {}
+    SetCompareCharDB.sets = SetCompareCharDB.sets or {}
+    return SetCompareCharDB.sets
+end
+
+-- Listet die Sets des Charakters in der Reihenfolge des Ausrüstungsmanagers.
+--
+-- Rückgabe: eine Liste von Tabellen:
+--   id (number): die ID des Sets.
+--   name (string): der Name des Sets.
+--   icon (number): das Symbol des Sets als Datei-ID.
+--   selected (boolean): true, wenn mit dem Set verglichen wird.
+function ns.Sets()
+    local choices = Choices()
+    local sets = {}
+    -- SortEquipmentSetIDs ordnet die Sets so, wie der Ausrüstungsmanager sie
+    -- auflistet. "Die obersten drei" sind damit die, die der Spieler dort
+    -- oben sieht.
+    for position, setID in ipairs(SortEquipmentSetIDs(C_EquipmentSet.GetEquipmentSetIDs())) do
+        local name, icon = C_EquipmentSet.GetEquipmentSetInfo(setID)
+        if name then
+            local selected = choices[name]
+            if selected == nil then
+                selected = position <= DEFAULT_SETS
+            end
+            sets[#sets + 1] = { id = setID, name = name, icon = icon, selected = selected }
+        end
+    end
+    return sets
+end
+
+-- Legt fest, ob mit dem Set dieses Namens verglichen wird.
+function ns.SelectSet(name, selected)
+    Choices()[name] = selected
+end
+
+-- Verwirft die Auswahl des Spielers. Danach gilt wieder die Vorgabe.
+function ns.ResetSelection()
+    for name in pairs(Choices()) do
+        SetCompareCharDB.sets[name] = nil
+    end
+end
 
 -- Welche Ausrüstungsplätze ein Item je nach itemEquipLoc ersetzen kann. Jeder
 -- Eintrag ist eine Liste von Alternativen, und jede Alternative ist die Liste
@@ -178,8 +229,7 @@ local function Entries(replaced)
 end
 
 -- Stellt zusammen, womit ein Item verglichen wird: mit den Items, die die
--- ersten MAX_SETS Sets des Ausrüstungsmanagers auf den betroffenen Plätzen
--- führen.
+-- ausgewählten Sets aus ns.Sets auf den betroffenen Plätzen führen.
 --
 -- link (string): Itemlink des Items, das verglichen wird.
 --
@@ -205,15 +255,10 @@ function ns.Columns(link)
     end
 
     local columns, byKey = {}, {}
-    -- SortEquipmentSetIDs ordnet die Sets so, wie der Ausrüstungsmanager sie
-    -- auflistet. "Die ersten drei" sind damit die, die der Spieler dort oben
-    -- sieht.
-    local setIDs = SortEquipmentSetIDs(C_EquipmentSet.GetEquipmentSetIDs())
-    for i = 1, math.min(MAX_SETS, #setIDs) do
-        local setName = C_EquipmentSet.GetEquipmentSetInfo(setIDs[i])
-        local locations = C_EquipmentSet.GetItemLocations(setIDs[i])
-        local itemIDs = C_EquipmentSet.GetItemIDs(setIDs[i])
-        if setName and locations and itemIDs then
+    for _, set in ipairs(ns.Sets()) do
+        local locations = set.selected and C_EquipmentSet.GetItemLocations(set.id)
+        local itemIDs = set.selected and C_EquipmentSet.GetItemIDs(set.id)
+        if locations and itemIDs then
             local replaced = Replaced(equipLoc, locations, itemIDs)
             if #replaced > 0 and not Contains(replaced, link, itemID) then
                 local entries, key = Entries(replaced)
@@ -223,7 +268,7 @@ function ns.Columns(link)
                     byKey[key] = column
                     columns[#columns + 1] = column
                 end
-                column.sets[#column.sets + 1] = setName
+                column.sets[#column.sets + 1] = set.name
             end
         end
     end

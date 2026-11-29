@@ -27,7 +27,7 @@ local owner, shownFor
 local function Acquire(index)
     local tip = frames[index]
     if not tip then
-        local name = "ForeverCompareStatsTooltip" .. index
+        local name = "SetCompareTooltip" .. index
         tip = CreateFrame("GameTooltip", name, UIParent, "ShoppingTooltipTemplate")
         tip:SetFrameStrata("TOOLTIP")
         tip:SetClampedToScreen(true)

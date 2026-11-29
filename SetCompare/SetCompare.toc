@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Set Compare
+## Notes: Compares an item with your equipment sets, not only with the equipped item.
+## Notes-deDE: Vergleicht ein Item mit deinen Ausrüstungssets, nicht nur mit dem angelegten Item.
+## Author: Manuel Hilgert
+## Version: 0.3.0
+## IconTexture: Interface\AddOns\SetCompare\icon.tga
+## SavedVariablesPerCharacter: SetCompareCharDB
+## AddonCompartmentFunc: SetCompare_OpenSettings
+
+Locales.lua
+Compare.lua
+Tooltip.lua
+Settings.lua
