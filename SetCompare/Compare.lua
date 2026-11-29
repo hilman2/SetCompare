@@ -57,6 +57,21 @@ function ns.ResetSelection()
     end
 end
 
+-- Sagt, ob der Vergleich des Spiels mit dem angelegten Item ausgeblendet
+-- wird, solange das Addon eigene Tooltips zeigt. Die Vorgabe ist false.
+--
+-- Die Einstellung steht in SetCompareDB und gilt damit für alle Charaktere
+-- des Accounts. Die Auswahl der Sets gilt dagegen je Charakter, weil jeder
+-- Charakter andere Sets hat.
+function ns.HidesEquipped()
+    return SetCompareDB ~= nil and SetCompareDB.hideEquipped == true
+end
+
+function ns.SetHidesEquipped(hide)
+    SetCompareDB = SetCompareDB or {}
+    SetCompareDB.hideEquipped = hide
+end
+
 -- Welche Ausrüstungsplätze ein Item je nach itemEquipLoc ersetzen kann. Jeder
 -- Eintrag ist eine Liste von Alternativen, und jede Alternative ist die Liste
 -- der Plätze, die das Item dabei gleichzeitig verdrängt. Ein Ring hat zwei

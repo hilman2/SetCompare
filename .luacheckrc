@@ -19,15 +19,14 @@ read_globals = {
     "GameTooltip_AddNormalLine",
     "GetInventoryItemLink",
     "GetLocale",
-    "GetScreenWidth",
     "ItemRefTooltip",
     "Settings",
-    "SlashCmdList",
     "SortEquipmentSetIDs",
     "TooltipComparisonManager",
     "TooltipUtil",
     "UIParent",
     "hooksecurefunc",
+    "EQUIPPED",
     "ITEM_DELTA_DESCRIPTION",
     "ITEM_DELTA_MULTIPLE_COMPARISON_DESCRIPTION",
     "EQUIPMENT_SET_EMPTY_SLOT",
@@ -53,9 +52,12 @@ read_globals = {
 }
 
 -- Was das Addon selbst global anlegt: die gespeicherten Variablen aus der
--- TOC-Datei, die Funktion für das Addon-Fach und den Slash-Befehl.
+-- TOC-Datei, die Funktion für das Addon-Fach und den Slash-Befehl. Den
+-- Slash-Befehl trägt es in die Tabelle SlashCmdList des Clients ein.
 globals = {
+    "SlashCmdList",
     "SetCompareCharDB",
+    "SetCompareDB",
     "SetCompare_OpenSettings",
     "SLASH_SETCOMPARE1",
 }
