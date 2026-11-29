@@ -3,12 +3,14 @@ max_line_length = 110
 
 -- Was der Client von WoW Forever dem Addon bereitstellt.
 read_globals = {
+    "C_AddOns",
     "C_Container",
     "C_EquipmentSet",
     "C_Item",
     "C_TooltipComparison",
     "C_TooltipInfo",
     "CreateFrame",
+    "CreateSimpleTextureMarkup",
     "EquipmentManager_GetLocationData",
     "GameTooltip",
     "GameTooltip_AddBlankLineToTooltip",
@@ -19,6 +21,8 @@ read_globals = {
     "GetLocale",
     "GetScreenWidth",
     "ItemRefTooltip",
+    "Settings",
+    "SlashCmdList",
     "SortEquipmentSetIDs",
     "TooltipComparisonManager",
     "TooltipUtil",
@@ -46,6 +50,14 @@ read_globals = {
     "INVSLOT_TRINKET2",
     "INVSLOT_WAIST",
     "INVSLOT_WRIST",
+}
+
+-- Was das Addon selbst global anlegt: die gespeicherten Variablen aus der
+-- TOC-Datei, die Funktion für das Addon-Fach und den Slash-Befehl.
+globals = {
+    "SetCompareCharDB",
+    "SetCompare_OpenSettings",
+    "SLASH_SETCOMPARE1",
 }
 
 -- Der Smoke-Test baut genau diese Namen nach und muss sie deshalb setzen.

@@ -1,4 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0284c7"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">WF</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c3b58"/>
+      <stop offset="1" stop-color="#0f1626"/>
+    </linearGradient>
+    <linearGradient id="up" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6ee27c"/>
+      <stop offset="1" stop-color="#1fa838"/>
+    </linearGradient>
+    <linearGradient id="down" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d0333a"/>
+      <stop offset="1" stop-color="#f4777b"/>
+    </linearGradient>
+  </defs>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="10" fill="url(#bg)" stroke="#d4a637" stroke-width="3"/>
+  <path d="M21 11 L34 28 H26.5 V51 H15.5 V28 H8 Z" fill="url(#up)" stroke="#0b1a10" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M43 53 L56 36 H48.5 V13 H37.5 V36 H30 Z" fill="url(#down)" stroke="#1f0b0c" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>

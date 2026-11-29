@@ -103,7 +103,7 @@ C_EquipmentSet = {
         return ids
     end,
     GetEquipmentSetInfo = function(setID)
-        return sets[setID]
+        return sets[setID], 1000 + setID
     end,
     GetItemLocations = function(setID)
         return ALL_SETS[sets[setID]].locations
@@ -223,12 +223,85 @@ local function NewFrame(name, left, right)
     return frame
 end
 
-local created = {}
-function CreateFrame(_, name)
-    created[#created + 1] = NewFrame(name)
-    return created[#created]
+-- Ein Rahmen der Einstellungsseite: merkt sich Text, Haken, Sichtbarkeit und
+-- Skripte und nimmt alles andere stillschweigend hin.
+local function NewWidget()
+    local widget = { shown = true, scripts = {} }
+    local function ignore() end
+    widget.SetPoint, widget.SetJustifyH = ignore, ignore
+    widget.SetFontObject, widget.RegisterEvent = ignore, ignore
+    function widget:SetText(text)
+        self.text = text
+    end
+    function widget:SetShown(shown)
+        self.shown = shown
+    end
+    function widget:Show()
+        self.shown = true
+    end
+    function widget:Hide()
+        self.shown = false
+    end
+    function widget:IsShown()
+        return self.shown
+    end
+    function widget:SetChecked(checked)
+        self.checked = checked
+    end
+    function widget:GetChecked()
+        return self.checked
+    end
+    function widget:SetScript(name, script)
+        self.scripts[name] = script
+    end
+    function widget.CreateFontString()
+        return NewWidget()
+    end
+    return widget
+end
+
+-- created sind die Tooltips des Addons, checks die Checkboxen seiner
+-- Einstellungsseite, jeweils in der Reihenfolge, in der es sie anlegt.
+local created, checks = {}, {}
+function CreateFrame(frameType, name)
+    if frameType == "GameTooltip" then
+        created[#created + 1] = NewFrame(name)
+        return created[#created]
+    end
+    local widget = NewWidget()
+    if frameType == "CheckButton" then
+        widget.Text = NewWidget()
+        checks[#checks + 1] = widget
+    end
+    return widget
 end
 UIParent = {}
+
+C_AddOns = {
+    GetAddOnMetadata = function()
+        return "Set Compare"
+    end,
+}
+function CreateSimpleTextureMarkup(file)
+    return "<" .. file .. ">"
+end
+
+local settingsPanel, openedCategory
+Settings = {
+    RegisterCanvasLayoutCategory = function(frame, name)
+        settingsPanel = frame
+        return {
+            GetID = function()
+                return name
+            end,
+        }
+    end,
+    RegisterAddOnCategory = function() end,
+    OpenToCategory = function(id)
+        openedCategory = id
+    end,
+}
+SlashCmdList = {}
 
 local function AddLine(tip, text)
     tip:AddLine(text)
@@ -269,8 +342,8 @@ function hooksecurefunc(tbl, name, hook)
 end
 
 local ns = {}
-for _, file in ipairs({ "Locales.lua", "Compare.lua", "Tooltip.lua" }) do
-    assert(loadfile("ForeverCompareStats/" .. file))("ForeverCompareStats", ns)
+for _, file in ipairs({ "Locales.lua", "Compare.lua", "Tooltip.lua", "Settings.lua" }) do
+    assert(loadfile("SetCompare/" .. file))("SetCompare", ns)
 end
 
 local failures = 0
@@ -312,24 +385,24 @@ Expect("Helm: nur die ersten drei Sets, gleiche Items in einer Spalte",
             .. " @ TOPLEFT an ShoppingTooltip1 TOPRIGHT +0 +0",
         "Bank: [Bankhelm] |  | Bei Ersatz: | [Neuer Helm] statt [Bankhelm]"
             .. " |  | Nicht im Inventar. Das sind die Grundwerte des Items."
-            .. " @ TOPLEFT an ForeverCompareStatsTooltip1 TOPRIGHT +0 +0",
+            .. " @ TOPLEFT an SetCompareTooltip1 TOPRIGHT +0 +0",
     })
 
 Expect("Helm: enthaltenes Item, leerer Platz, ungeladenes Item",
     GameTooltip, "[Neuer Helm]", { "Heal", "Angeln", "Alt" }, {
         "Angeln: Leerer Platz @ TOPLEFT an ShoppingTooltip1 TOPRIGHT +0 +0",
         "Alt: Itemdaten werden geladen. Erneut auf das Item zeigen."
-            .. " @ TOPLEFT an ForeverCompareStatsTooltip1 TOPRIGHT +0 +0",
+            .. " @ TOPLEFT an SetCompareTooltip1 TOPRIGHT +0 +0",
     })
 
 Expect("Zweihänder: Waffenhand und Schildhand untereinander, Werte am oberen",
     GameTooltip, "[Zweihänder]", { "Tank", "PvP" }, {
         "Tank: [Schwert] (angelegt) |  | Bei Ersatz beider: | [Zweihänder] statt [Schwert] und [Schild]"
             .. " @ TOPLEFT an ShoppingTooltip1 TOPRIGHT +0 +0",
-        "Tank: [Schild] (angelegt) @ TOPLEFT an ForeverCompareStatsTooltip1 BOTTOMLEFT +0 -24",
+        "Tank: [Schild] (angelegt) @ TOPLEFT an SetCompareTooltip1 BOTTOMLEFT +0 -24",
         "PvP: [Schwert] (angelegt) |  | Bei Ersatz beider: | [Zweihänder] statt [Schwert] und [Dolch]"
-            .. " @ TOPLEFT an ForeverCompareStatsTooltip1 TOPRIGHT +60 +0",
-        "PvP: [Dolch] (Tasche) @ TOPLEFT an ForeverCompareStatsTooltip3 BOTTOMLEFT +0 -24",
+            .. " @ TOPLEFT an SetCompareTooltip1 TOPRIGHT +60 +0",
+        "PvP: [Dolch] (Tasche) @ TOPLEFT an SetCompareTooltip3 BOTTOMLEFT +0 -24",
     })
 
 Expect("Einhandwaffe: Schildhand nur gegen eine Waffe, enthaltenes Item ohne Spalte",
@@ -343,9 +416,9 @@ Expect("Ring am rechten Rand: je Ringplatz ein Tooltip, Spalten nach links",
         "Tank: [Ring A] (angelegt) |  | Bei Ersatz: | [Neuer Ring] statt [Ring A]"
             .. " @ TOPRIGHT an ItemRefTooltip TOPLEFT +0 +0",
         "Tank: [Ring B] (angelegt) |  | Bei Ersatz: | [Neuer Ring] statt [Ring B]"
-            .. " @ TOPRIGHT an ForeverCompareStatsTooltip1 BOTTOMRIGHT +0 -24",
+            .. " @ TOPRIGHT an SetCompareTooltip1 BOTTOMRIGHT +0 -24",
         "PvP: [Ring A] (angelegt) |  | Bei Ersatz: | [Neuer Ring] statt [Ring A]"
-            .. " @ TOPRIGHT an ForeverCompareStatsTooltip1 TOPLEFT +0 +0",
+            .. " @ TOPRIGHT an SetCompareTooltip1 TOPLEFT +0 +0",
     })
 
 Expect("Nicht anlegbares Item", GameTooltip, "[Trank]", { "Tank", "PvP" }, {})
@@ -380,6 +453,50 @@ TooltipComparisonManager:Clear(ItemRefTooltip)
 Check("Clear für einen anderen Tooltip lässt die Spalten stehen", tostring(Visible() ~= ""), "true")
 TooltipComparisonManager:Clear(GameTooltip)
 Check("Clear blendet die Spalten aus", Visible(), "")
+
+-- Die Einstellungsseite: eine Checkbox je Set, angehakt sind in der Vorgabe
+-- die obersten drei.
+local function Checkboxes()
+    local out = {}
+    for _, check in ipairs(checks) do
+        if check.shown then
+            out[#out + 1] = (check.checked and "[x] " or "[ ] ") .. check.Text.text
+        end
+    end
+    return table.concat(out, "\n")
+end
+
+sets = { "Tank", "PvP", "Bank", "Angeln" }
+settingsPanel.scripts.OnShow(settingsPanel)
+Check("Einstellungen: Vorgabe", Checkboxes(),
+    "[x] <1001> Tank\n[x] <1002> PvP\n[x] <1003> Bank\n[ ] <1004> Angeln")
+
+-- Der Spieler nimmt den Haken bei Tank weg und setzt ihn bei Angeln.
+checks[1].checked = false
+checks[1].scripts.OnClick(checks[1])
+checks[4].checked = true
+checks[4].scripts.OnClick(checks[4])
+Expect("Helm nach eigener Auswahl: ohne Tank, mit Angeln",
+    GameTooltip, "[Neuer Helm]", sets, {
+        "PvP: [Alter Helm] (angelegt) |  | Bei Ersatz: | [Neuer Helm] statt [Alter Helm]"
+            .. " @ TOPLEFT an ShoppingTooltip1 TOPRIGHT +0 +0",
+        "Bank: [Bankhelm] |  | Bei Ersatz: | [Neuer Helm] statt [Bankhelm]"
+            .. " |  | Nicht im Inventar. Das sind die Grundwerte des Items."
+            .. " @ TOPLEFT an SetCompareTooltip1 TOPRIGHT +0 +0",
+        "Angeln: Leerer Platz @ TOPLEFT an SetCompareTooltip2 TOPRIGHT +0 +0",
+    })
+
+-- Fällt ein Set weg, verschwindet seine Checkbox beim nächsten Öffnen.
+sets = { "Tank", "PvP" }
+settingsPanel.scripts.OnShow(settingsPanel)
+Check("Einstellungen: Auswahl bleibt, weggefallene Sets verschwinden", Checkboxes(),
+    "[ ] <1001> Tank\n[x] <1002> PvP")
+
+settingsPanel:OnDefault()
+Check("Einstellungen: Standard wiederherstellen", Checkboxes(), "[x] <1001> Tank\n[x] <1002> PvP")
+
+SlashCmdList.SETCOMPARE("")
+Check("Slash-Befehl öffnet die Einstellungsseite", tostring(openedCategory), "Set Compare")
 
 if failures > 0 then
     os.exit(1)
