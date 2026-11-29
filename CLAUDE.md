@@ -9,6 +9,8 @@ Alpha (vor 1.0): nur Smoke-Tests (Sekunden), keine Rückwärtskompatibilität. R
 - Schnell: `just fast` (luacheck, dann `tests/smoke.lua`; unter 1 s)
 - Paket: `just package` baut `dist/ForeverCompareStats-<Version>-forever.zip`
 - Voraussetzungen: `lua5.1`, `luacheck` (apt: `lua5.1`, `lua-check`), `zip`
+- Am PR läuft der Check `Tests` (`.github/workflows/tests.yml`). Er ruft `just fast` auf.
+- Release: Version in der `.toc` erhöhen, Tag `v<Version>` setzen, `just package`, das Archiv an das GitHub-Release hängen. WowUp installiert aus dem neuesten Release das Archiv, dessen Name auf `-forever.zip` endet.
 
 ## Struktur
 - `ForeverCompareStats/`: das Addon, so wie es nach `Interface/AddOns` kommt. Der Ordner heißt wie die `.toc`, sonst lädt der Client es nicht.
